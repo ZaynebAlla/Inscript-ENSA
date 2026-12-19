@@ -8,6 +8,7 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import ma.ensaf.inscript.model.Donnees;
 import ma.ensaf.inscript.model.Module;
 
 /** Situation 1, extension : un mapping par extension. /inscript/catalogue.csv télécharge le catalogue. */
@@ -26,10 +27,10 @@ public class CsvServlet extends HttpServlet {
         response.setContentType("text/csv;charset=UTF-8");
         response.setHeader("Content-Disposition", "attachment; filename=\"catalogue.csv\"");
         PrintWriter out = response.getWriter();
-        out.println("code;intitule;filiere;semestre;places");
-        for (Module m : Page.donnees(request).modules()) {
-            out.println(m.getCode() + ";" + m.getIntitule() + ";" + m.getFiliere() + ";"
-                    + m.getSemestre() + ";" + m.getPlaces());
+        out.print("code;intitule;filiere;semestre;places\r\n");
+        for (Module m : ((Donnees) getServletContext().getAttribute("donnees")).modules()) {
+            out.print(m.getCode() + ";" + m.getIntitule() + ";" + m.getFiliere() + ";"
+                    + m.getSemestre() + ";" + m.getPlaces() + "\r\n");
         }
     }
 }

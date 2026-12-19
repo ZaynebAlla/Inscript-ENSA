@@ -1,7 +1,6 @@
 package ma.ensaf.inscript.web;
 
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.util.Collections;
 
 import jakarta.servlet.ServletException;
@@ -14,7 +13,7 @@ import ma.ensaf.inscript.model.Donnees;
 import ma.ensaf.inscript.model.Etudiant;
 
 /**
- * Situation 3 : la connexion. Un étudiant se connecte avec son CNE, l'administrateur avec "admin".
+ * Contrôleur de la connexion (situation 3 du TP 1). Un étudiant se connecte avec son CNE, l'administrateur avec "admin".
  * Ce qu'on range dans la session : "cne" (étudiant) ou "role" = "admin".
  */
 @WebServlet("/connexion")
@@ -33,7 +32,7 @@ public class ConnexionServlet extends HttpServlet {
             throws ServletException, IOException {
         String identifiant = request.getParameter("identifiant");
         String motDePasse = request.getParameter("motDePasse");
-        Donnees donnees = Page.donnees(request);
+        Donnees donnees = (Donnees) getServletContext().getAttribute("donnees");
 
         if (donnees.estAdmin(identifiant, motDePasse)) {
             HttpSession session = sessionPropre(request);
@@ -66,16 +65,11 @@ public class ConnexionServlet extends HttpServlet {
         return session;
     }
 
+    /** Affiche le formulaire (vue connexion.jsp), avec un message d'erreur facultatif. */
     private void afficher(HttpServletRequest request, HttpServletResponse response, String erreur)
             throws ServletException, IOException {
-        PrintWriter out = Page.debut(request, response, "Connexion");
-        if (erreur != null) {
-            out.println("<p style='color:red'>" + Html.echapper(erreur) + "</p>");
-        }
-        out.println("<form method='post' action='" + request.getContextPath() + "/connexion'>");
-        out.println("<p>CNE (ou admin) : <input name='identifiant' required></p>");
-        out.println("<p>Mot de passe : <input type='password' name='motDePasse' required></p>");
-        out.println("<p><button>Se connecter</button></p></form>");
-        Page.fin(request, response);
+        request.setAttribute("titre", "Connexion");
+        request.setAttribute("erreur", erreur);
+        request.getRequestDispatcher("/WEB-INF/vues/connexion.jsp").forward(request, response);
     }
 }

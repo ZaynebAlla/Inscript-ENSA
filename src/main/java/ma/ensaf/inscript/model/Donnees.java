@@ -4,61 +4,66 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import ma.ensaf.inscript.dao.ModuleDao;
+
 /**
- * Les données d'Inscript'ENSA, en mémoire (pas encore de base de données : ce sera le TP 2).
+ * Les données d'Inscript'ENSA.
+ * TP 2 : les modules vivent dans MySQL (derrière le ModuleDao) ;
+ * les étudiants et les inscriptions restent en mémoire.
  * Un seul objet pour toute l'application, créé au démarrage par DemarrageListener
  * et rangé dans le ServletContext sous le nom "donnees".
- * Les collections sont sûres en lecture et en écriture simultanées. La méthode inscrire()
- * ne l'était pas (situation 5) : ce corrigé la protège par un verrou sur le module.
  */
 public class Donnees {
 
-    private final Map<String, Module> modules = new ConcurrentHashMap<>();
+    private final ModuleDao moduleDao;
+
     private final Map<String, Etudiant> etudiants = new ConcurrentHashMap<>();
     private final Map<String, List<String>> inscriptions = new ConcurrentHashMap<>();   // CNE -> codes
 
-    /** Temps simulé d'une vérification en base, en millisecondes (situation 5). */
+    // R2 : réservation transitoire par couple étudiant/module, sans verrou global.
+    private record Demande(String cne, String code) {}
+    private final Set<Demande> enCours = ConcurrentHashMap.newKeySet();
+
+    /** Temps simulé d'une vérification en base, en millisecondes. */
     private long delaiVerificationMs;
 
-    public Donnees() {
-        ajouterModule(new Module("M231", "Technologie Jakarta EE et frameworks avancés", "GI", 3, 40));
-        ajouterModule(new Module("M232", "Bases de données avancées et NoSQL", "GI", 3, 35));
-        ajouterModule(new Module("M233", "Réseaux et sécurité", "GI", 3, 0));
-        ajouterModule(new Module("M241", "Intelligence artificielle", "GI", 4, 30));
-        ajouterModule(new Module("M311", "Mécanique des fluides", "GM", 3, 25));
-        ajouterModule(new Module("M312", "Conception assistée par ordinateur", "GM", 3, 20));
+    public Donnees(ModuleDao moduleDao) {
+        this.moduleDao = moduleDao;
+        // Les modules ne sont plus créés ici : ils sont dans la table module.
         ajouterEtudiant(new Etudiant("D130000101", "Alaoui", "Salma", "GI", "salma2026"));
         ajouterEtudiant(new Etudiant("D130000102", "Bennani", "Ahmed", "GM", "ahmed2026"));
         ajouterEtudiant(new Etudiant("D130000103", "El Idrissi", "Youssef", "GI", "youssef2026"));
         ajouterEtudiant(new Etudiant("D130000104", "Tazi", "Hajar", "GI", "hajar2026"));
     }
 
-    // ------------------------------------------------------------------ modules
+    // ------------------------------------------------------------------ modules (via le DAO)
 
     /** Tous les modules, triés par filière, semestre puis code. */
     public List<Module> modules() {
-        List<Module> liste = new ArrayList<>(modules.values());
-        liste.sort(Comparator.comparing(Module::getFiliere)
-                .thenComparingInt(Module::getSemestre)
-                .thenComparing(Module::getCode));
-        return liste;
+        return moduleDao.findAll();
     }
 
     /** Les modules d'une filière, ou une liste vide si la filière n'existe pas. */
     public List<Module> modulesDe(String filiere) {
-        return modules().stream().filter(m -> m.getFiliere().equals(filiere)).toList();
+        return moduleDao.findByFiliere(filiere);
     }
 
     /** @return le module, ou null s'il n'existe pas */
     public Module module(String code) {
-        return code == null ? null : modules.get(code);
+        return code == null ? null : moduleDao.findByCode(code);
     }
 
     public void ajouterModule(Module module) {
-        modules.put(module.getCode(), module);
+        moduleDao.save(module);
+    }
+
+    /** Supprime un module de la base (l'appelant a vérifié qu'il n'a pas d'inscrits). */
+    public void supprimerModule(String code) {
+        moduleDao.delete(code);
     }
 
     public boolean filiereExiste(String filiere) {
@@ -82,7 +87,7 @@ public class Donnees {
         return (e != null && e.getMotDePasse().equals(motDePasse)) ? e : null;
     }
 
-    /** Un seul compte administrateur pour le TP 1. */
+    /** Un seul compte administrateur. */
     public boolean estAdmin(String identifiant, String motDePasse) {
         return "admin".equals(identifiant) && "admin2026".equals(motDePasse);
     }
@@ -124,18 +129,22 @@ public class Donnees {
             throw new InscriptionRefusee(code + " n'est pas un module de la filière " + etudiant.getFiliere());
         }
         List<String> codes = inscriptions.computeIfAbsent(cne, k -> new CopyOnWriteArrayList<>());
-        // Situation 5 (correction) : vérifier puis écrire sans inscription concurrente.
-        // Un verrou PAR MODULE : deux inscriptions à deux modules différents ne s'attendent pas.
-        synchronized (module) {
-            if (codes.contains(code)) {                                               // R2
+        Demande demande = new Demande(cne, code);
+        if (!enCours.add(demande)) {  // R2 : une seule validation en cours par couple
+            throw new InscriptionRefusee("Déjà inscrit(e) à " + code);
+        }
+        try {
+            if (codes.contains(code)) { // R2 : inscription déjà confirmée
                 throw new InscriptionRefusee("Déjà inscrit(e) à " + code);
             }
-            if (module.isComplet()) {                                                  // R3
+            attendre(delaiVerificationMs);
+            // R3 : MySQL retire la place de manière atomique, sans synchronized.
+            if (!moduleDao.prendrePlace(code)) {
                 throw new InscriptionRefusee(code + " est complet");
             }
-            attendre(delaiVerificationMs);        // simule le temps d'une vérification en base
-            module.setPlaces(module.getPlaces() - 1);
             codes.add(code);
+        } finally {
+            enCours.remove(demande);
         }
     }
 

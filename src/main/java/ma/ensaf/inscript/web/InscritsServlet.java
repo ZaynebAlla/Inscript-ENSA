@@ -1,8 +1,9 @@
 package ma.ensaf.inscript.web;
 
 import java.io.IOException;
-import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -14,7 +15,7 @@ import ma.ensaf.inscript.model.Etudiant;
 import ma.ensaf.inscript.model.Module;
 
 /**
- * Situation 4 : page d'administration (protégée par AdminFilter).
+ * Contrôleur de l'administration (protégé par AdminFilter) -> vue inscrits.jsp.
  *   /admin/inscrits              un tableau de bord : inscrits par module, mode maintenance
  *   /admin/inscrits?code=M231    la liste des inscrits à un module
  */
@@ -26,42 +27,29 @@ public class InscritsServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        Donnees donnees = Page.donnees(request);
+        Donnees donnees = (Donnees) getServletContext().getAttribute("donnees");
         String code = request.getParameter("code");
         if (code == null) {
-            tableauDeBord(request, response, donnees);
-            return;
+            // une ligne par module : { module, inscrits (le nombre) }
+            List<Map<String, Object>> lignes = new ArrayList<>();
+            for (Module m : donnees.modules()) {
+                lignes.add(Map.of("module", m, "inscrits", donnees.inscritsA(m.getCode()).size()));
+            }
+            request.setAttribute("titre", "Administration");
+            DossierServlet.deposerFlash(request, request.getSession());   // message de suppression
+            request.setAttribute("lignes", lignes);
+            request.setAttribute("maintenance", Boolean.TRUE.equals(getServletContext().getAttribute("maintenance")));
+        } else {
+            Module m = donnees.module(code);
+            if (m == null) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND, "Module inconnu : " + code);
+                return;
+            }
+            List<Etudiant> inscrits = donnees.inscritsA(code);
+            request.setAttribute("titre", "Inscrits à " + m.getCode() + " (" + inscrits.size() + ")");
+            request.setAttribute("module", m);
+            request.setAttribute("inscrits", inscrits);
         }
-        Module m = donnees.module(code);
-        if (m == null) {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Module inconnu : " + code);
-            return;
-        }
-        List<Etudiant> inscrits = donnees.inscritsA(code);
-        PrintWriter out = Page.debut(request, response, "Inscrits à " + m.getCode() + " (" + inscrits.size() + ")");
-        out.println("<ul>");
-        for (Etudiant e : inscrits) {
-            out.println("<li>" + Html.echapper(e.getCne() + " - " + e.getNom() + " " + e.getPrenom()) + "</li>");
-        }
-        out.println("</ul><p>Places restantes : " + m.getPlaces() + "</p>");
-        Page.fin(request, response);
-    }
-
-    private void tableauDeBord(HttpServletRequest request, HttpServletResponse response, Donnees donnees)
-            throws ServletException, IOException {
-        String ctx = request.getContextPath();
-        boolean maintenance = Boolean.TRUE.equals(getServletContext().getAttribute("maintenance"));
-        PrintWriter out = Page.debut(request, response, "Administration");
-        out.println("<table border='1' cellpadding='6'><tr><th>Module</th><th>Inscrits</th><th>Places restantes</th></tr>");
-        for (Module m : donnees.modules()) {
-            out.println("<tr><td><a href='" + ctx + "/admin/inscrits?code=" + Html.echapper(m.getCode()) + "'>"
-                    + Html.echapper(m.getCode()) + "</a></td><td>" + donnees.inscritsA(m.getCode()).size()
-                    + "</td><td>" + m.getPlaces() + "</td></tr>");
-        }
-        out.println("</table>");
-        out.println("<form method='post' action='" + ctx + "/admin/maintenance'><p>Maintenance : "
-                + (maintenance ? "activée" : "désactivée")
-                + " <button>" + (maintenance ? "Désactiver" : "Activer") + "</button></p></form>");
-        Page.fin(request, response);
+        request.getRequestDispatcher("/WEB-INF/vues/inscrits.jsp").forward(request, response);
     }
 }

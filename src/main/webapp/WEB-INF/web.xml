@@ -4,7 +4,7 @@
          xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_1.xsd"
          version="6.1">
 
-  <display-name>Inscript'ENSA - TP 1</display-name>
+  <display-name>Inscript'ENSA - TP 2</display-name>
 
   <!-- Situation 5 : la configuration, lue par DemarrageListener et PiedServlet -->
   <context-param>
@@ -15,6 +15,20 @@
     <!-- 0 en temps normal ; 200 pour rendre visible la course de la situation 5 -->
     <param-name>delaiVerificationMs</param-name>
     <param-value>0</param-value>
+  </context-param>
+
+  <!-- TP 2 : la connexion à MySQL, lue par DemarrageListener -->
+  <context-param>
+    <param-name>db.url</param-name>
+    <param-value>jdbc:mysql://localhost:3306/inscript_ensa</param-value>
+  </context-param>
+  <context-param>
+    <param-name>db.utilisateur</param-name>
+    <param-value>inscript</param-value>
+  </context-param>
+  <context-param>
+    <param-name>db.motDePasse</param-name>
+    <param-value>inscript2026</param-value>
   </context-param>
 
   <request-character-encoding>UTF-8</request-character-encoding>

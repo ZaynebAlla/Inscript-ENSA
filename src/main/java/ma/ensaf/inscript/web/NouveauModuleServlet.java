@@ -1,7 +1,6 @@
 package ma.ensaf.inscript.web;
 
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -13,7 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import ma.ensaf.inscript.model.Donnees;
 import ma.ensaf.inscript.model.Module;
 
-/** Situation 4 : créer un module (administrateur). Les erreurs sont affichées champ par champ. */
+/** Contrôleur de création d'un module (administrateur). Les erreurs sont affichées champ par champ. */
 @WebServlet("/admin/modules/nouveau")
 public class NouveauModuleServlet extends HttpServlet {
 
@@ -28,7 +27,7 @@ public class NouveauModuleServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        Donnees donnees = Page.donnees(request);
+        Donnees donnees = (Donnees) getServletContext().getAttribute("donnees");
         String code = request.getParameter("code");
         String intitule = request.getParameter("intitule");
         String filiere = request.getParameter("filiere");
@@ -61,30 +60,12 @@ public class NouveauModuleServlet extends HttpServlet {
         response.sendRedirect(request.getContextPath() + "/modules/" + code);
     }
 
+    /** Affiche le formulaire (vue formulaire-module.jsp) ; les valeurs saisies sont relues par la vue dans ${param}. */
     private void afficher(HttpServletRequest request, HttpServletResponse response, Map<String, String> erreurs)
             throws ServletException, IOException {
-        PrintWriter out = Page.debut(request, response, "Nouveau module");
-        if (!erreurs.isEmpty()) {
-            out.println("<p style='color:red'>Le formulaire contient " + erreurs.size() + " erreur(s).</p>");
-        }
-        out.println("<form method='post' action='" + request.getContextPath() + "/admin/modules/nouveau'>");
-        champ(out, request, erreurs, "code", "Code");
-        champ(out, request, erreurs, "intitule", "Intitulé");
-        champ(out, request, erreurs, "filiere", "Filière (GI ou GM)");
-        champ(out, request, erreurs, "semestre", "Semestre");
-        champ(out, request, erreurs, "places", "Places");
-        out.println("<p><button>Créer</button></p></form>");
-        Page.fin(request, response);
-    }
-
-    private static void champ(PrintWriter out, HttpServletRequest request, Map<String, String> erreurs,
-            String nom, String libelle) {
-        String valeur = request.getParameter(nom);                     // null au premier affichage
-        out.println("<p>" + libelle + " : <input name='" + nom + "' value='" + Html.echapper(valeur) + "'>");
-        if (erreurs.containsKey(nom)) {
-            out.println(" <span style='color:red'>" + Html.echapper(erreurs.get(nom)) + "</span>");
-        }
-        out.println("</p>");
+        request.setAttribute("titre", "Nouveau module");
+        request.setAttribute("erreurs", erreurs);
+        request.getRequestDispatcher("/WEB-INF/vues/formulaire-module.jsp").forward(request, response);
     }
 
     private static Integer entier(String texte) {
