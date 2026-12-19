@@ -1,55 +1,26 @@
 package ma.ensaf.inscript.web;
-
+import jakarta.inject.Inject;
+import jakarta.servlet.*;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.List;
-
-import jakarta.servlet.ServletException;
-import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import ma.ensaf.inscript.model.Donnees;
+import ma.ensaf.inscript.dao.ModuleDao;
 import ma.ensaf.inscript.model.Module;
-
-/**
- * Contrôleur de la recherche (situation 2 du TP 1).
- *   q vide            -> redirect vers /modules (le navigateur change d'URL)
- *   un seul résultat  -> forward vers /modules/CODE (même requête, l'URL ne change pas)
- *   aucun résultat    -> forward vers /modules avec un message en attribut de requête
- *   plusieurs         -> forward vers la vue resultats.jsp
- */
 @WebServlet("/recherche")
 public class RechercheServlet extends HttpServlet {
-
-    private static final long serialVersionUID = 1L;
-
-    @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        String q = request.getParameter("q");
-        if (q == null || q.isBlank()) {
-            response.sendRedirect(request.getContextPath() + "/modules");
-            return;
-        }
-        Donnees donnees = (Donnees) getServletContext().getAttribute("donnees");
-        String motif = q.strip().toLowerCase();
-        List<Module> trouves = donnees.modules().stream()
-                .filter(m -> m.getCode().toLowerCase().contains(motif)
-                        || m.getIntitule().toLowerCase().contains(motif))
-                .toList();
-
-        if (trouves.size() == 1) {
-            request.getRequestDispatcher("/modules/" + trouves.get(0).getCode()).forward(request, response);
-            return;
-        }
-        if (trouves.isEmpty()) {
-            request.setAttribute("message", "Aucun module ne correspond à « " + q + " »");
-            request.getRequestDispatcher("/modules").forward(request, response);
-            return;
-        }
-        request.setAttribute("titre", trouves.size() + " modules pour « " + q + " »");
-        request.setAttribute("q", q);
-        request.setAttribute("modules", trouves);
-        request.getRequestDispatcher("/WEB-INF/vues/resultats.jsp").forward(request, response);
+    @Inject private ModuleDao dao;
+    @Override protected void doGet(HttpServletRequest req,HttpServletResponse resp) throws ServletException,IOException {
+        String q=req.getParameter("q");
+        if(q==null||q.isBlank()) {resp.sendRedirect(req.getContextPath()+"/modules");return;}
+        String motif=q.strip().toLowerCase(java.util.Locale.ROOT);
+        List<Module> liste=dao.findAll().stream().filter(m->m.getCode().toLowerCase().contains(motif)
+                 ||m.getIntitule().toLowerCase().contains(motif)).toList();
+        if(liste.size()==1){req.getRequestDispatcher("/modules/"+liste.get(0).getCode()).forward(req,resp);return;}
+        if(liste.isEmpty()){req.setAttribute("message","Aucun module ne correspond à « "+q+" »");
+            req.getRequestDispatcher("/modules").forward(req,resp);return;}
+        req.setAttribute("titre","Résultats de recherche");req.setAttribute("modules",liste);
+        req.setAttribute("q",q);
+        req.getRequestDispatcher("/WEB-INF/vues/resultats.jsp").forward(req,resp);
     }
 }

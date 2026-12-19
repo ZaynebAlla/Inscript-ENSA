@@ -1,13 +1,3 @@
-<%-- Pied commun, inclus en fin de chaque vue. Affiche aussi la ligne de contrôle (situation 1 du TP 1). --%>
-<footer><hr><small>
-ENSA Fès, année <c:out value="${initParam.anneeUniversitaire}"/><br>
-Requête : <c:out value="${pageContext.request.method}"/>
-<c:out value="${pageContext.request.requestURI}"/>
-| servletPath = <c:out value="${pageContext.request.servletPath}" default="null"/>
-| pathInfo = <c:out value="${pageContext.request.pathInfo}" default="null"/>
-| queryString = <c:out value="${pageContext.request.queryString}" default="null"/><br>
-URL demandée par le navigateur (forward.request_uri) :
-<c:out value="${requestScope['jakarta.servlet.forward.request_uri']}" default="null"/>
-</small></footer>
-</body>
-</html>
+<hr/><footer><small>ENSA Fès, année <c:out value="${initParam.anneeUniversitaire}"/> — TP3 JPA/CDI/transactions
+<br/>URI d'origine : <c:out value="${not empty requestScope['jakarta.servlet.forward.request_uri'] ? requestScope['jakarta.servlet.forward.request_uri'] : pageContext.request.requestURI}"/>
+</small></footer></body></html>

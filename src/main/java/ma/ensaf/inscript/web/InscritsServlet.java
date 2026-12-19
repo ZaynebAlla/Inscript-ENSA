@@ -1,55 +1,34 @@
 package ma.ensaf.inscript.web;
-
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
-import jakarta.servlet.ServletException;
+import jakarta.inject.Inject;
+import jakarta.servlet.*;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import ma.ensaf.inscript.model.Donnees;
-import ma.ensaf.inscript.model.Etudiant;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import java.util.*;
+import ma.ensaf.inscript.dao.ModuleDao;
 import ma.ensaf.inscript.model.Module;
-
-/**
- * Contrôleur de l'administration (protégé par AdminFilter) -> vue inscrits.jsp.
- *   /admin/inscrits              un tableau de bord : inscrits par module, mode maintenance
- *   /admin/inscrits?code=M231    la liste des inscrits à un module
- */
+import ma.ensaf.inscript.model.Etudiant;
+import ma.ensaf.inscript.model.Inscription;
+import ma.ensaf.inscript.service.InscriptionService;
 @WebServlet("/admin/inscrits")
 public class InscritsServlet extends HttpServlet {
-
-    private static final long serialVersionUID = 1L;
-
-    @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        Donnees donnees = (Donnees) getServletContext().getAttribute("donnees");
-        String code = request.getParameter("code");
-        if (code == null) {
-            // une ligne par module : { module, inscrits (le nombre) }
-            List<Map<String, Object>> lignes = new ArrayList<>();
-            for (Module m : donnees.modules()) {
-                lignes.add(Map.of("module", m, "inscrits", donnees.inscritsA(m.getCode()).size()));
+    @Inject private ModuleDao dao;
+    @Inject private InscriptionService service;
+    @Override protected void doGet(HttpServletRequest req,HttpServletResponse resp)throws ServletException,IOException{
+        String code=req.getParameter("code");req.setAttribute("titre","Administration");
+        if(code!=null){
+            Module m=dao.findByCode(code);if(m==null){resp.sendError(404,"Module inconnu : "+code);return;}
+            req.setAttribute("module",m);req.setAttribute("inscrits",service.inscritsA(code));
+        }else{
+            List<Map<String,Object>> lignes=new ArrayList<>();
+            for(Module m:dao.findAll()){
+                Map<String,Object> ligne=new LinkedHashMap<>();ligne.put("module",m);
+                ligne.put("nombre",service.inscritsA(m.getCode()).size());lignes.add(ligne);
             }
-            request.setAttribute("titre", "Administration");
-            DossierServlet.deposerFlash(request, request.getSession());   // message de suppression
-            request.setAttribute("lignes", lignes);
-            request.setAttribute("maintenance", Boolean.TRUE.equals(getServletContext().getAttribute("maintenance")));
-        } else {
-            Module m = donnees.module(code);
-            if (m == null) {
-                response.sendError(HttpServletResponse.SC_NOT_FOUND, "Module inconnu : " + code);
-                return;
-            }
-            List<Etudiant> inscrits = donnees.inscritsA(code);
-            request.setAttribute("titre", "Inscrits à " + m.getCode() + " (" + inscrits.size() + ")");
-            request.setAttribute("module", m);
-            request.setAttribute("inscrits", inscrits);
+            req.setAttribute("lignes",lignes);
         }
-        request.getRequestDispatcher("/WEB-INF/vues/inscrits.jsp").forward(request, response);
+        req.setAttribute("maintenance",Boolean.TRUE.equals(getServletContext().getAttribute("maintenance")));
+        req.setAttribute("flash",req.getSession().getAttribute("flash"));req.getSession().removeAttribute("flash");
+        req.getRequestDispatcher("/WEB-INF/vues/inscrits.jsp").forward(req,resp);
     }
 }

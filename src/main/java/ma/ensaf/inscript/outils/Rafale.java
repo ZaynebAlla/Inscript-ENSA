@@ -11,8 +11,8 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Situation 5 : trois étudiants de GI valident leur panier AU MÊME MOMENT.
- * À lancer comme un programme Java ordinaire (clic droit > Run As > Java Application),
- * pendant que Tomcat tourne. Argument facultatif : le code du module (M299 par défaut).
+ * À lancer comme un programme Java ordinaire (clic droit > Run 'Rafale.main()' dans IntelliJ),
+ * pendant que GlassFish tourne. Argument facultatif : le code du module (M299 par défaut).
  */
 public class Rafale {
 

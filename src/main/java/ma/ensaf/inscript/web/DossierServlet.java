@@ -1,51 +1,23 @@
 package ma.ensaf.inscript.web;
-
+import jakarta.inject.Inject;
+import jakarta.servlet.*;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.List;
-
-import jakarta.servlet.ServletException;
-import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
-import ma.ensaf.inscript.model.Donnees;
-import ma.ensaf.inscript.model.Etudiant;
-import ma.ensaf.inscript.model.Module;
-
-/** Contrôleur du dossier de l'étudiant connecté (protégé par AuthFilter) -> vue dossier.jsp. */
+import java.util.concurrent.atomic.AtomicInteger;
+import ma.ensaf.inscript.service.InscriptionService;
 @WebServlet("/etudiant/dossier")
 public class DossierServlet extends HttpServlet {
-
-    private static final long serialVersionUID = 1L;
-
-    @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        HttpSession session = request.getSession();
-        Donnees donnees = (Donnees) getServletContext().getAttribute("donnees");
-        Etudiant etudiant = donnees.etudiant((String) session.getAttribute("cne"));
-        List<Module> inscriptions = donnees.inscriptionsDe(etudiant.getCne());
-        List<?> panier = (List<?>) session.getAttribute("panier");
-
-        request.setAttribute("titre", "Dossier de " + etudiant.getPrenom() + " " + etudiant.getNom());
-        deposerFlash(request, session);
-        request.setAttribute("etudiant", etudiant);
-        request.setAttribute("inscriptions", inscriptions);
-        request.setAttribute("taillePanier", panier == null ? 0 : panier.size());
-        request.setAttribute("connectes", getServletContext().getAttribute("connectes"));
-        request.getRequestDispatcher("/WEB-INF/vues/dossier.jsp").forward(request, response);
-    }
-
-    /**
-     * Un message « flash » : déposé dans la session avant une redirection, il passe dans un
-     * attribut de requête pour la vue, puis est effacé de la session (affiché une seule fois).
-     */
-    static void deposerFlash(HttpServletRequest request, HttpSession session) {
-        String message = (String) session.getAttribute("flash");
-        if (message != null) {
-            request.setAttribute("flash", message);
-            session.removeAttribute("flash");
-        }
+    @Inject private InscriptionService service;
+    @Override protected void doGet(HttpServletRequest req,HttpServletResponse resp)throws ServletException,IOException {
+        HttpSession session=req.getSession(false);String cne=(String)session.getAttribute("cne");
+        req.setAttribute("titre","Mon dossier");req.setAttribute("etudiant",service.etudiant(cne));
+        req.setAttribute("inscriptions",service.inscriptionsDe(cne));
+        Object flash=session.getAttribute("flash");session.removeAttribute("flash");req.setAttribute("flash",flash);
+        Object panier=session.getAttribute("panier");req.setAttribute("taillePanier",panier instanceof List<?> l?l.size():0);
+        AtomicInteger connectes=(AtomicInteger)getServletContext().getAttribute("connectes");
+        req.setAttribute("connectes",connectes==null?0:connectes.get());
+        req.getRequestDispatcher("/WEB-INF/vues/dossier.jsp").forward(req,resp);
     }
 }

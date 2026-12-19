@@ -1,115 +1,57 @@
 package ma.ensaf.inscript.web;
-
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-
-import jakarta.servlet.ServletException;
+import jakarta.inject.Inject;
+import jakarta.servlet.*;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
-import ma.ensaf.inscript.model.Donnees;
-import ma.ensaf.inscript.model.InscriptionRefusee;
+import jakarta.servlet.http.*;
 import ma.ensaf.inscript.model.Module;
-
-/**
- * Contrôleur du panier d'inscription (vue panier.jsp), gardé dans la session entre les requêtes.
- *   POST action=ajouter&code=M231    POST action=retirer&code=M231    POST action=valider
- * Chaque POST se termine par une redirection (Post/Redirect/Get).
- * Situation 5 : chargée au démarrage (loadOnStartup), init() et destroy() tracés dans la console.
- */
-@WebServlet(urlPatterns = "/etudiant/panier", loadOnStartup = 1)
+import ma.ensaf.inscript.dao.ModuleDao;
+import ma.ensaf.inscript.service.InscriptionService;
+import ma.ensaf.inscript.service.InscriptionException;
+import jakarta.persistence.OptimisticLockException;
+import jakarta.ejb.EJBException;
+import java.io.IOException;
+import java.util.*;
+@WebServlet(urlPatterns="/etudiant/panier",loadOnStartup=1)
 public class PanierServlet extends HttpServlet {
-
-    private static final long serialVersionUID = 1L;
-
-    @Override
-    public void init() throws ServletException {
-        System.out.println(">>> PanierServlet.init()");
+    @Inject private ModuleDao dao;
+    @Inject private InscriptionService service;
+    @Override protected void doGet(HttpServletRequest req,HttpServletResponse resp) throws ServletException,IOException {
+        HttpSession s=req.getSession();List<String> codes=panier(s);List<Module> modules=new ArrayList<>();
+        for(String code:codes){Module m=dao.findByCode(code);if(m!=null)modules.add(m);}
+        req.setAttribute("titre","Mon panier");req.setAttribute("modules",modules);
+        req.setAttribute("flash",s.getAttribute("flash"));s.removeAttribute("flash");
+        req.getRequestDispatcher("/WEB-INF/vues/panier.jsp").forward(req,resp);
     }
-
-    @Override
-    public void destroy() {
-        System.out.println(">>> PanierServlet.destroy()");
-    }
-
-    @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        HttpSession session = request.getSession();
-        Donnees donnees = (Donnees) getServletContext().getAttribute("donnees");
-        List<Module> modules = new ArrayList<>();                 // les modules du panier, pas seulement leurs codes
-        for (String code : panier(session)) {
-            Module m = donnees.module(code);
-            if (m != null) {
-                modules.add(m);
+    @Override protected void doPost(HttpServletRequest req,HttpServletResponse resp) throws ServletException,IOException {
+        HttpSession s=req.getSession();List<String> codes=panier(s);
+        String action=req.getParameter("action"),code=req.getParameter("code");
+        if("ajouter".equals(action)){
+            if(code==null||dao.findByCode(code)==null){resp.sendError(400,"Module inconnu : "+code);return;}
+            if(!codes.contains(code))codes.add(code);s.setAttribute("flash",code+" ajouté au panier");
+        }else if("retirer".equals(action)){
+            codes.remove(code);s.setAttribute("flash",code+" retiré du panier");
+        }else if("valider".equals(action)){
+            int n=0;List<String> refus=new ArrayList<>();String cne=(String)s.getAttribute("cne");
+            for(String c:new ArrayList<>(codes)){
+                try{service.inscrire(cne,c);n++;}
+                catch(InscriptionException ex){refus.add(ex.getMessage());}
+                catch(EJBException ex){
+                    if(conflitOptimiste(ex))refus.add(c+" vient d’être modifié par une autre inscription : réessayez");
+                    else throw new ServletException("Échec technique pendant l'inscription",ex);
+                }
             }
-        }
-        request.setAttribute("titre", "Mon panier");
-        DossierServlet.deposerFlash(request, session);
-        request.setAttribute("modules", modules);
-        request.getRequestDispatcher("/WEB-INF/vues/panier.jsp").forward(request, response);
+            codes.clear();s.setAttribute("flash",n+" inscription(s) validée(s)"+
+                    (refus.isEmpty()?"":". Refusées : "+String.join(" ; ",refus)));
+            resp.sendRedirect(req.getContextPath()+"/etudiant/dossier");return;
+        }else{resp.sendError(400,"Action inconnue : "+action);return;}
+        resp.sendRedirect(req.getContextPath()+"/etudiant/panier");
     }
-
-    @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        HttpSession session = request.getSession();
-        List<String> panier = panier(session);
-        String action = request.getParameter("action");
-        String code = request.getParameter("code");
-        Donnees donnees = (Donnees) getServletContext().getAttribute("donnees");
-
-        if ("ajouter".equals(action)) {
-            if (donnees.module(code) == null) {
-                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Module inconnu : " + code);
-                return;
-            }
-            if (!panier.contains(code)) {
-                panier.add(code);
-            }
-            session.setAttribute("flash", code + " ajouté au panier");
-        } else if ("retirer".equals(action)) {
-            panier.remove(code);
-            session.setAttribute("flash", code + " retiré du panier");
-        } else if ("valider".equals(action)) {
-            valider(session, panier, donnees);
-            response.sendRedirect(request.getContextPath() + "/etudiant/dossier");
-            return;
-        } else {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Action inconnue : " + action);
-            return;
-        }
-        response.sendRedirect(request.getContextPath() + "/etudiant/panier");
+    private static boolean conflitOptimiste(Throwable t){
+        for(Throwable e=t;e!=null;e=e.getCause()) if(e instanceof OptimisticLockException)return true;
+        return false;
     }
-
-    /** Inscrit l'étudiant à chaque module du panier ; un refus n'empêche pas les autres. */
-    private static void valider(HttpSession session, List<String> panier, Donnees donnees) {
-        String cne = (String) session.getAttribute("cne");
-        List<String> refus = new ArrayList<>();
-        int acceptees = 0;
-        for (String code : panier) {
-            try {
-                donnees.inscrire(cne, code);
-                acceptees++;
-            } catch (InscriptionRefusee e) {
-                refus.add(e.getMessage());
-            }
-        }
-        panier.clear();
-        session.setAttribute("flash", acceptees + " inscription(s) validée(s)"
-                + (refus.isEmpty() ? "" : ". Refusées : " + String.join(" ; ", refus)));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<String> panier(HttpSession session) {
-        List<String> panier = (List<String>) session.getAttribute("panier");
-        if (panier == null) {
-            panier = new ArrayList<>();
-            session.setAttribute("panier", panier);
-        }
-        return panier;
+    @SuppressWarnings("unchecked") private static List<String> panier(HttpSession s){
+        Object value=s.getAttribute("panier");if(value instanceof List<?> l)return (List<String>)l;
+        List<String> result=new ArrayList<>();s.setAttribute("panier",result);return result;
     }
 }

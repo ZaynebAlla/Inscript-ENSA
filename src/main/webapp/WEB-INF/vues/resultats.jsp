@@ -1,7 +1,5 @@
 <%@ include file="entete.jspf" %>
-<ul>
-  <c:forEach var="m" items="${modules}">
-    <li><a href="<c:url value='/modules/${m.code}'/>"><c:out value="${m.code} - ${m.intitule}"/></a></li>
-  </c:forEach>
-</ul>
-<%@ include file="pied.jspf" %>
+<p>Résultats pour « <c:out value="${q}"/> » :</p><ul>
+<c:forEach items="${modules}" var="m"><c:url value="/modules/${m.code}" var="url"/>
+<li><a href="${url}"><c:out value="${m.code}"/> — <c:out value="${m.intitule}"/></a></li></c:forEach>
+</ul><%@ include file="pied.jspf" %>

@@ -1,41 +1,18 @@
 package ma.ensaf.inscript.web;
-
-import java.io.IOException;
-
-import jakarta.servlet.ServletException;
+import jakarta.inject.Inject;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.HttpServlet;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import ma.ensaf.inscript.model.Donnees;
-
-/**
- * Suppression d'un module (administrateur, protégé par AdminFilter). POST seulement :
- * une suppression ne doit jamais se déclencher par un simple lien. Se termine par une redirection.
- * Un module qui a des inscrits ne se supprime pas.
- */
+import jakarta.servlet.http.*;
+import ma.ensaf.inscript.dao.ModuleDao;
+import ma.ensaf.inscript.service.InscriptionService;
+import java.io.IOException;
 @WebServlet("/admin/modules/supprimer")
 public class SupprimerModuleServlet extends HttpServlet {
-
-    private static final long serialVersionUID = 1L;
-
-    @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException {
-        Donnees donnees = (Donnees) getServletContext().getAttribute("donnees");
-        String code = request.getParameter("code");
-        if (donnees.module(code) == null) {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Module inconnu : " + code);
-            return;
-        }
-        String message;
-        if (!donnees.inscritsA(code).isEmpty()) {
-            message = code + " a des inscrits : suppression refusée";
-        } else {
-            donnees.supprimerModule(code);
-            message = code + " supprimé";
-        }
-        request.getSession().setAttribute("flash", message);      // affiché une fois par /admin/inscrits
-        response.sendRedirect(request.getContextPath() + "/admin/inscrits");
+    @Inject private ModuleDao dao;@Inject private InscriptionService service;
+    @Override protected void doPost(HttpServletRequest req,HttpServletResponse resp)throws IOException {
+        String code=req.getParameter("code");HttpSession s=req.getSession();
+        if(code==null||dao.findByCode(code)==null)s.setAttribute("flash","Module inconnu");
+        else if(!service.inscritsA(code).isEmpty())s.setAttribute("flash",code+" a des inscrits : suppression refusée");
+        else {dao.delete(code);s.setAttribute("flash",code+" supprimé");}
+        resp.sendRedirect(req.getContextPath()+"/admin/inscrits");
     }
 }
