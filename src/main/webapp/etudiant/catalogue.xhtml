@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:h="jakarta.faces.html" xmlns:f="jakarta.faces.core">
+<h:head><title>Catalogue étudiant</title></h:head>
+<h:body><h1>Catalogue de ma filière</h1>
+<h:link outcome="/etudiant/catalogue" value="Catalogue étudiant"/>
+<h:form>
+<h:outputLabel for="semestre" value="Semestre : "/>
+<h:selectOneMenu id="semestre" value="#{catalogue.semestre}">
+<f:selectItem itemValue="1"/><f:selectItem itemValue="2"/><f:selectItem itemValue="3"/><f:selectItem itemValue="4"/><f:selectItem itemValue="5"/><f:selectItem itemValue="6"/><f:selectItem itemValue="7"/><f:selectItem itemValue="8"/><f:selectItem itemValue="9"/><f:selectItem itemValue="10"/>
+<f:ajax render="tableau"/>
+</h:selectOneMenu>
+<h:messages id="messages"/>
+<h:dataTable id="tableau" value="#{catalogue.modules}" var="m">
+<h:column><f:facet name="header">Code</f:facet>#{m.code}</h:column>
+<h:column><f:facet name="header">Intitulé</f:facet>#{m.intitule}</h:column>
+<h:column><f:facet name="header">Places</f:facet>#{m.places}</h:column>
+<h:column><h:commandButton value="S'inscrire" action="#{catalogue.inscrire(m.code)}"><f:ajax execute="@form" render="tableau messages"/></h:commandButton></h:column>
+</h:dataTable></h:form></h:body></html>

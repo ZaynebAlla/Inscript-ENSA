@@ -1,58 +1,28 @@
 package ma.ensaf.inscript.outils;
-
-import java.net.CookieManager;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.util.ArrayList;
-import java.util.List;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Situation 5 : trois étudiants de GI valident leur panier AU MÊME MOMENT.
- * À lancer comme un programme Java ordinaire (clic droit > Run 'Rafale.main()' dans IntelliJ),
- * pendant que GlassFish tourne. Argument facultatif : le code du module (M299 par défaut).
- */
+/** Trois étudiants tentent simultanément une inscription REST. */
 public class Rafale {
-
-    private static final String BASE = "http://localhost:8080/inscript";
-
-    public static void main(String[] args) throws Exception {
-        String code = args.length > 0 ? args[0] : "M299";
-        String[][] comptes = {
-                {"D130000101", "salma2026"}, {"D130000103", "youssef2026"}, {"D130000104", "hajar2026"}};
-
-        // 1. Chaque étudiant a son propre client, donc ses propres cookies (sa session)
-        List<HttpClient> clients = new ArrayList<>();
+    public static void main(String[] args) {
+        String code = args.length == 0 ? "M299" : args[0];
+        String[][] comptes = {{"D130000101","salma2026"},{"D130000103","youssef2026"},{"D130000104","hajar2026"}};
+        HttpClient client = HttpClient.newHttpClient();
+        List<CompletableFuture<HttpResponse<String>>> appels = new ArrayList<>();
         for (String[] compte : comptes) {
-            HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
-            envoyer(client, "/connexion", "identifiant=" + compte[0] + "&motDePasse=" + compte[1]);
-            envoyer(client, "/etudiant/panier", "action=ajouter&code=" + code);
-            clients.add(client);
+            String identifiants = Base64.getEncoder().encodeToString((compte[0]+":"+compte[1]).getBytes(StandardCharsets.UTF_8));
+            String json = "{\"cne\":\""+compte[0]+"\",\"code\":\""+code+"\"}";
+            HttpRequest req = HttpRequest.newBuilder(URI.create("http://localhost:8080/inscript/api/inscriptions"))
+                    .header("Content-Type","application/json").header("Authorization","Basic "+identifiants)
+                    .POST(HttpRequest.BodyPublishers.ofString(json)).build();
+            appels.add(client.sendAsync(req,HttpResponse.BodyHandlers.ofString()));
         }
-
-        // 2. Les trois validations partent ensemble, sans attendre les réponses
-        List<CompletableFuture<HttpResponse<String>>> envois = new ArrayList<>();
-        for (HttpClient client : clients) {
-            envois.add(client.sendAsync(requete("/etudiant/panier", "action=valider"),
-                    HttpResponse.BodyHandlers.ofString()));
+        for (var appel : appels) {
+            var rep = appel.join();
+            System.out.println(rep.statusCode()+" "+rep.body());
         }
-        for (CompletableFuture<HttpResponse<String>> envoi : envois) {
-            envoi.join();
-        }
-        System.out.println("Les trois validations sont terminées. Regardez " + BASE + "/modules/" + code
-                + " et " + BASE + "/admin/inscrits?code=" + code);
-    }
-
-    private static void envoyer(HttpClient client, String chemin, String corps) throws Exception {
-        client.send(requete(chemin, corps), HttpResponse.BodyHandlers.discarding());
-    }
-
-    private static HttpRequest requete(String chemin, String corps) {
-        return HttpRequest.newBuilder(URI.create(BASE + chemin))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(corps))
-                .build();
     }
 }

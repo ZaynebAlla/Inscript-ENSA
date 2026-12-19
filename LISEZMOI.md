@@ -1,6 +1,6 @@
 # Inscript’ENSA — Zayneb Alla — N° 4, INFO 2
 
-Version rendue : v3 (étiquette Git `tp3`)
+Version rendue : v4 (étiquette Git `tp4`)
 
 ## Lancer la version
 
@@ -20,9 +20,9 @@ Version rendue : v3 (étiquette Git `tp3`)
 | D130000104 | hajar2026 | étudiant GI |
 | admin | admin2026 | administrateur |
 ## Ce qui est implémenté
-Entités JPA, CDI, service EJB transactionnel, inscription atomique au semestre.
+API REST JSON, Jakarta Faces AJAX, Jakarta Security Basic et rôles.
 ## Validation restante
-Compilation et packaging confirmés par le WAR du 19/12/2026, postérieur aux sources. Le journal GlassFish du 19/12/2026 confirme les déploiements, les appels au semestre et les essais de concurrence avec et sans @Version. Les résultats SQL émis sont consignés dans les réponses. Les états finaux SQL et les variantes de rollback ne sont pas tous attestés.
+Compilation et packaging confirmés par le WAR du 19/12/2026, postérieur aux sources. Le journal GlassFish du même jour confirme le déploiement, des réponses REST et le chargement Faces. Les deux refus POST /modules avant authentification ne figurent pas dans les traces du filtre ; les corps JSON et le rendu AJAX ne sont pas tous attestés.
 
 ## Configuration GlassFish 8
 

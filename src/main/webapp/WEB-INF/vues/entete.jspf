@@ -6,14 +6,12 @@
 <c:url value="/modules" var="catalogueUrl"/><a href="${catalogueUrl}">Catalogue</a> |
 <c:url value="/recherche" var="rechercheUrl"/>
 <form class="inline" method="get" action="${rechercheUrl}"><input name="q" placeholder="Code ou intitulé"/><button>Rechercher</button></form> |
-<c:choose><c:when test="${sessionScope.role eq 'etudiant'}">
+<c:choose><c:when test="${pageContext.request.isUserInRole('etudiant')}">
 <c:url value="/etudiant/dossier" var="dossierUrl"/><a href="${dossierUrl}">Mon dossier</a> |
 <c:url value="/etudiant/panier" var="panierUrl"/><a href="${panierUrl}">Mon panier</a> |
-</c:when><c:when test="${sessionScope.role eq 'admin'}">
+</c:when><c:when test="${pageContext.request.isUserInRole('admin')}">
 <c:url value="/admin/inscrits" var="adminUrl"/><a href="${adminUrl}">Administration</a> |
 <c:url value="/admin/modules/nouveau" var="newUrl"/><a href="${newUrl}">Nouveau module</a> |
 </c:when></c:choose>
-<c:choose><c:when test="${not empty sessionScope.role}"><c:url value="/deconnexion" var="logoutUrl"/>
-<form class="inline" method="post" action="${logoutUrl}"><button>Déconnexion</button></form></c:when>
-<c:otherwise><c:url value="/connexion" var="loginUrl"/><a href="${loginUrl}">Connexion</a></c:otherwise></c:choose>
+<c:url value="/etudiant/dossier" var="loginUrl"/><a href="${loginUrl}">Connexion</a> | <a href="${pageContext.request.contextPath}/etudiant/catalogue.xhtml">Catalogue étudiant</a>
 </nav><h1><c:out value="${titre}"/></h1>
